@@ -66,6 +66,21 @@ test('reports the event service and the broker, without credentials', (t) => {
     assert.ok(!withPassword.warnings.some((warning) => warning.includes('MQTT_PASSWORD')));
 });
 
+test('reports the PTZ service with its topic, repeat and cap', (t) => {
+    const config = validConfig([
+        camera('192.0.2.21', { ptz: { topic: 'protect/front/ptz' } }),
+        camera('192.0.2.22', { name: 'Back Garden', uuid: 'u2', ptz: { topic: 'protect/back/ptz', repeatMs: 500, maxSteps: 4 } }),
+    ]);
+    config.mqtt = { url: 'mqtt://192.0.2.30:1883' };
+
+    const { errors, report } = checkConfig(config, { vendorDir: tempDir(t), env: {} });
+    assert.deepEqual(errors, []);
+    const text = report.join('\n');
+    assert.match(text, /ptz {5}http:\/\/192\.0\.2\.21:8081\/onvif\/ptz_service, moves to MQTT protect\/front\/ptz \(every 700 ms, at most 8 steps\)/);
+    assert.match(text, /moves to MQTT protect\/back\/ptz \(every 500 ms, at most 4 steps\)/);
+    assert.match(text, /scopes .* type\/ptz/);
+});
+
 test('an unresolvable MAC is an error', (t) => {
     const config = validConfig([validCamera({ mac: '02:00:00:00:00:99' })]);
     const { errors } = checkConfig(config, { vendorDir: tempDir(t) });

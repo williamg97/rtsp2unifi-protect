@@ -6,6 +6,7 @@ import { createServer } from './onvif-server.js';
 import { planForwards } from './forwards.js';
 import { createLogger } from './logger.js';
 import { MOTION_DEFAULTS, redactUrl } from './mqtt-motion.js';
+import { PTZ_DEFAULTS, PTZ_PATH } from './ptz-service.js';
 
 const DEFAULT_VENDOR_DIR = path.join(import.meta.dirname, '..', 'wsdl', 'vendor');
 
@@ -75,6 +76,10 @@ export function checkConfig(config, { vendorDir = DEFAULT_VENDOR_DIR, env = proc
         if (cameraConfig.motion) {
             const { topic, payloadOn = MOTION_DEFAULTS.payloadOn, payloadOff = MOTION_DEFAULTS.payloadOff, resetAfter } = cameraConfig.motion;
             report.push(`  events  http://${host}:${cameraConfig.ports.server}/onvif/events_service, motion from MQTT ${topic} (${payloadOn}/${payloadOff}${resetAfter ? `, reset after ${resetAfter} s` : ''})`);
+        }
+        if (cameraConfig.ptz) {
+            const { topic, repeatMs, maxSteps } = { ...PTZ_DEFAULTS, ...cameraConfig.ptz };
+            report.push(`  ptz     http://${host}:${cameraConfig.ports.server}${PTZ_PATH}, moves to MQTT ${topic} (every ${repeatMs} ms, at most ${maxSteps} steps)`);
         }
     }
 
