@@ -151,3 +151,55 @@ test('enables TCP keepalive and disables Nagle on both legs', async (t) => {
     assert.ok(calls.keepAlive >= 2, `setKeepAlive called ${calls.keepAlive}x`);
     assert.ok(calls.noDelay >= 2, `setNoDelay called ${calls.noDelay}x`);
 });
+
+// Fetches `size` bytes from a target that closes as soon as it has answered, with a client that
+// starts reading only once the target is done (or, when the target is still held open, after a wait).
+async function fetchLate(t, size) {
+    let targetClosed;
+    const closed = new Promise((resolve) => (targetClosed = resolve));
+    const upstream = net.createServer((socket) => {
+        socket.on('close', () => targetClosed(true));
+        socket.on('error', () => {});
+        socket.end(Buffer.alloc(size, 1));
+    });
+    await new Promise((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+    const listenPort = await freePort();
+
+    const proxy = new TcpProxy({
+        listenHost: '127.0.0.1',
+        listenPort,
+        targetHost: '127.0.0.1',
+        targetPort: upstream.address().port,
+        logger,
+    });
+
+    await proxy.listen();
+    t.after(async () => {
+        await proxy.close();
+        await new Promise((resolve) => upstream.close(resolve));
+    });
+
+    return new Promise((resolve, reject) => {
+        let received = 0;
+        const socket = net.createConnection({ host: '127.0.0.1', port: listenPort });
+        socket.pause();
+        const wait = new Promise((done) => setTimeout(() => done(false), 50));
+        Promise.race([closed, wait]).then((targetClosedFirst) => {
+            socket.on('close', () => resolve({ received, targetClosedFirst }));
+            socket.resume();
+        });
+        socket.on('data', (chunk) => (received += chunk.length));
+        socket.on('error', reject);
+    });
+}
+
+test('delivers the whole response when the target closes before the client has read it', async (t) => {
+    // A snapshot: the target answers and closes at once. What the kernel did not take from the proxy
+    // in one go is still queued in the proxy then, so grow the response until it overflows the kernel.
+    for (let size = 64 * 1024; size <= 16 * 1024 * 1024; size += 32 * 1024) {
+        const { received, targetClosedFirst } = await fetchLate(t, size);
+        assert.equal(received, size);
+        // Backpressure now holds the target open until the client reads: larger sizes behave the same.
+        if (!targetClosedFirst) break;
+    }
+});
