@@ -2,6 +2,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Releases are cut with `npm version <major|minor|patch>` and `git push --follow-tags`; the [Release workflow](.github/workflows/release.yml) then runs the tests, publishes the image to `ghcr.io/mz738/rtsp2unifi-protect` and creates the GitHub release.
 
+## [2.2.2-ptz.4] - 2026-12-31
+
+### Security
+
+- `axios` 1.23.0 and `ws` 8.23.4 (transitive, through `soap` and `mqtt`): the prototype pollution and denial-of-service advisories that `npm audit` and the image scan reported.
+- The image upgrades its Alpine packages when it is built, which brings in the fixed `busybox`.
+
 ## [2.2.2-ptz.3] - 2026-12-31
 
 ### Fixed
