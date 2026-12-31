@@ -15,8 +15,8 @@ function localCamera(overrides = {}) {
     return camera;
 }
 
-async function soap(port, service, namespace, operation) {
-    const body = `<?xml version="1.0" encoding="UTF-8"?><s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:x="${namespace}"><s:Body><x:${operation}/></s:Body></s:Envelope>`;
+async function soap(port, service, namespace, operation, args = '') {
+    const body = `<?xml version="1.0" encoding="UTF-8"?><s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:x="${namespace}"><s:Body><x:${operation}>${args}</x:${operation}></s:Body></s:Envelope>`;
     const response = await fetch(`http://127.0.0.1:${port}/onvif/${service}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/soap+xml' },
@@ -144,4 +144,24 @@ test('without a ptz block the PTZ path does not exist', async (t) => {
     t.after(() => server.close());
     const response = await fetch(`http://127.0.0.1:${server.address().port}/onvif/ptz_service`, { method: 'POST', body: '<x/>' });
     assert.equal(response.status, 404);
+});
+
+test('a ptz camera answers GetCapabilities with a Category over SOAP', async (t) => {
+    const DEVICE = 'http://www.onvif.org/ver10/device/wsdl';
+    const capabilities = async (camera, category) => {
+        const server = createServer(localCamera(camera), logger);
+        await server.startServer();
+        t.after(() => server.close());
+        return (await soap(server.address().port, 'device_service', DEVICE, 'GetCapabilities', `<x:Category>${category}</x:Category>`)).text;
+    };
+
+    const ptzOnly = await capabilities({ ptz: { topic: 'protect/front/ptz' } }, 'PTZ');
+    assert.match(ptzOnly, /PTZ><[^>]*XAddr>[^<]*ptz_service</);
+    assert.doesNotMatch(ptzOnly, /media_service/);
+
+    const all = await capabilities({ ptz: { topic: 'protect/front/ptz' } }, 'All');
+    assert.match(all, /media_service.*ptz_service/);
+
+    // node-soap hands Category over as a list, which 2.2.2 answers with empty capabilities; unchanged without ptz.
+    assert.match(await capabilities({}, 'All'), /Capabilities><\/[^>]*Capabilities>/);
 });

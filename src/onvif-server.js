@@ -334,7 +334,8 @@ class OnvifServer {
 
                     GetCapabilities: (args) => {
                         const response = { Capabilities: {} };
-                        const category = args?.Category;
+                        // node-soap hands Category over as a list; unwrapped only with PTZ, so other cameras answer as before.
+                        const category = this.hasPtz ? [args?.Category].flat()[0] : args?.Category;
 
                         if (category === undefined || category === 'All' || category === 'Device') {
                             response.Capabilities.Device = {
