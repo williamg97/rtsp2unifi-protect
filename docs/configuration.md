@@ -55,8 +55,9 @@ metrics:                                           # optional, see Metrics
 | `highQuality`, `lowQuality` | high: yes | What is advertised. Use the real values of the stream - clients cache them |
 | `audio` | no | `true` or a mapping, see [Audio](#audio) |
 | `motion` | no | MQTT topic that reports motion, see [Motion events](#motion-events) |
+| `ptz` | no | MQTT topic that pan and tilt moves are published to (`topic`, optional `repeatMs`, `maxSteps`), see [PTZ](../README.md#ptz-this-fork) |
 | `target.hostname`, `target.ports` | yes | Where RTSP and snapshot connections are forwarded to |
-| `mqtt.url` | with `motion` | Broker, `mqtt://`, `mqtts://`, `ws://` or `wss://` |
+| `mqtt.url` | with `motion` or `ptz` | Broker, `mqtt://`, `mqtts://`, `ws://` or `wss://` |
 | `mqtt.username`, `mqtt.clientId` | no | Broker login; the password comes from the `MQTT_PASSWORD` environment variable |
 | `metrics.port`, `metrics.host` | no | Enables `/metrics`; `host` defaults to `0.0.0.0` |
 

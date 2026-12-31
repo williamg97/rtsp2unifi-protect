@@ -40,7 +40,37 @@ MQTT motion topic ────────────────────�
 | **Operations** | Config validation with precise messages, JSON logs with `LOG_FORMAT=json`, passwords only through the environment, systemd and Docker Compose examples, multi-arch image on every release |
 | **Three runtime dependencies** | `node-soap`, `xml2js`, `mqtt`, nothing else; Node.js 24+, tested on 24 and 26 |
 
-Not included: PTZ, two-way audio, Onvif authentication (the server accepts any credentials - restrict its ports by network or firewall), H.265 (advertised as H.264 only).
+Not included: two-way audio, Onvif authentication (the server accepts any credentials - restrict its ports by network or firewall), H.265 (advertised as H.264 only).
+
+## PTZ (this fork)
+
+[williamg97/rtsp2unifi-protect](https://github.com/williamg97/rtsp2unifi-protect) (image `ghcr.io/williamg97/rtsp2unifi-protect`) adds an Onvif PTZ service for cameras that move one step per command. The moves are published to MQTT; whatever drives the camera listens there - a Home Assistant automation pressing the camera's pan and tilt buttons, for example.
+
+```yaml
+onvif:
+  - name: Front Door
+    # ...
+    ptz:
+      topic: protect/front_door/ptz   # one topic, no wildcards
+      repeatMs: 700                   # optional, default 700
+      maxSteps: 8                     # optional, default 8
+
+mqtt:
+  url: mqtt://192.168.1.10:1883       # required with ptz:, same block as for motion:
+```
+
+| Onvif request | Published payload |
+|---|---|
+| `ContinuousMove` | `left`, `right`, `up` or `down` at once, then again every `repeatMs` ms until `Stop`, another move, or `maxSteps` payloads in total. The larger of pan and tilt decides the direction; speed is ignored |
+| `RelativeMove` | one of the four, once |
+| `GotoHomePosition` | `home` |
+| `GotoPreset` | `preset:<token>` |
+
+- Payloads are plain text, QoS 0, not retained. While the broker is disconnected they are dropped, not queued, so a camera never moves late.
+- There is no position feedback: `GetStatus` always reports 0/0, `AbsoluteMove` is refused, no presets are listed and there is no zoom.
+- Every PTZ request is logged by name (`PTZ ContinuousMove`), so the log shows what the NVR really calls. `--check` shows the service and its topic.
+- A camera without `ptz:` advertises no PTZ and behaves as before. Whether UniFi Protect notices PTZ on an already adopted camera after a restart, or needs it removed and adopted again, is not verified.
+- As everywhere in this server, credentials are not checked: whoever reaches the Onvif port can move the camera.
 
 ## Quick start
 
@@ -94,6 +124,7 @@ npm test            # stores the schemas first (pretest), then runs node --test
 | `main.js` | CLI, startup, shutdown |
 | `src/onvif-server.js` | Onvif device and media services, discovery |
 | `src/event-service.js`, `src/mqtt-motion.js` | Onvif events (PullPoint), motion input from MQTT |
+| `src/ptz-service.js` | Onvif PTZ, moves published to MQTT |
 | `src/tcp-proxy.js`, `src/forwards.js` | RTSP/snapshot forwarding |
 | `src/metrics.js`, `src/check.js`, `src/config-schema.js` | Metrics, `--check`, config validation |
 | `src/config-builder.js` | `--create-config`: probing a real Onvif device |
