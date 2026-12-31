@@ -25,7 +25,9 @@ WORKDIR /app
 # The image runs `node main.js` with dependencies copied from the build stage; the
 # npm/yarn toolchain that ships with the base image is dead weight at runtime and
 # its bundled packages show up in vulnerability scans (see CHANGELOG 2.2.1).
-RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx \
+# The base image's OS packages lag behind Alpine's fixes (busybox in 2.2.2-ptz.3), so take them here.
+RUN apk upgrade --no-cache && \
+    rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx \
            /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-v*
 
 COPY --from=deps /app/node_modules ./node_modules
