@@ -2,6 +2,14 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Releases are cut with `npm version <major|minor|patch>` and `git push --follow-tags`; the [Release workflow](.github/workflows/release.yml) then runs the tests, publishes the image to `ghcr.io/mz738/rtsp2unifi-protect` and creates the GitHub release.
 
+## [2.2.2-ptz.1] - 2026-12-31
+
+A release of the fork [williamg97/rtsp2unifi-protect](https://github.com/williamg97/rtsp2unifi-protect), image `ghcr.io/williamg97/rtsp2unifi-protect`.
+
+### Added
+
+- **PTZ** (`ptz:` per camera): an Onvif PTZ service whose moves are published to one MQTT topic per camera, for cameras that move a step per command. `ContinuousMove` repeats a step every `repeatMs` until `Stop`, at most `maxSteps` times. Advertised only with `ptz:`; see the [README](README.md#ptz-this-fork).
+
 ## [2.2.2] - 2026-11-07
 
 ### Security
