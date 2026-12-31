@@ -111,6 +111,11 @@ export class MqttMotionInput {
         });
     }
 
+    /** Sends a payload while the broker is connected; otherwise it is dropped, not queued for later. */
+    publish(topic, payload) {
+        if (this.#connected) this.#client.publish(topic, payload);
+    }
+
     async close() {
         for (const watchers of this.#watchers.values())
             for (const watcher of watchers) clearTimeout(watcher.timer);

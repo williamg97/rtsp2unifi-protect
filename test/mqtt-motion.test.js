@@ -11,11 +11,16 @@ const logger = createLogger({ level: 'error' });
 /** Stands in for an mqtt.js client: records calls, lets the test emit events. */
 class FakeClient extends EventEmitter {
     subscriptions = [];
+    published = [];
     ended = false;
 
     subscribe(topics, options, callback) {
         this.subscriptions.push({ topics, options });
         callback?.(null);
+    }
+
+    publish(topic, payload) {
+        this.published.push(`${topic} ${payload}`);
     }
 
     async endAsync() {
@@ -140,6 +145,18 @@ test('close() ends the client and pending resets', async (t) => {
     t.mock.timers.tick(10_000);
     assert.equal(client.ended, true);
     assert.deepEqual(changes, [true]);
+});
+
+test('publish sends while connected and drops while not', () => {
+    const { client, input } = setup();
+    input.start();
+    input.publish('protect/front/ptz', 'left');
+    client.emit('connect');
+    input.publish('protect/front/ptz', 'right');
+    client.emit('close');
+    input.publish('protect/front/ptz', 'up');
+
+    assert.deepEqual(client.published, ['protect/front/ptz right']);
 });
 
 test('redactUrl hides credentials', () => {

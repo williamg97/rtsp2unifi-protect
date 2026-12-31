@@ -8,6 +8,7 @@ import os from 'node:os';
 import { randomUUID } from 'node:crypto';
 
 import { EventService, EVENTS_PATH } from './event-service.js';
+import { PtzService, PTZ_NAMESPACE, PTZ_PATH, ptzConfiguration } from './ptz-service.js';
 
 const ROOT = path.join(import.meta.dirname, '..');
 const WSDL_DIR = path.join(ROOT, 'wsdl');
@@ -143,12 +144,15 @@ class OnvifServer {
     #metrics;
     #ntp = { FromDHCP: false, NTPManual: [] };
     #events = null;
+    #ptz = null;
+    #publish;
     #lastWarning = new Map();
 
-    constructor(config, logger, { metrics = null } = {}) {
+    constructor(config, logger, { metrics = null, publish = () => {} } = {}) {
         this.#config = config;
         this.#logger = logger;
         this.#metrics = metrics;
+        this.#publish = publish;
 
         if (!this.#config.hostname)
             this.#config.hostname = getIpAddressFromMac(this.#config.mac);
@@ -246,6 +250,8 @@ class OnvifServer {
 
         if (this.audioEncoderConfiguration) profile.AudioEncoderConfiguration = this.audioEncoderConfiguration;
 
+        if (this.hasPtz) profile.PTZConfiguration = ptzConfiguration(this.#config.ptz, this.#config.lowQuality ? 2 : 1);
+
         return profile;
     }
 
@@ -280,9 +286,18 @@ class OnvifServer {
         return `http://${this.#config.hostname}:${this.#config.ports.server}${EVENTS_PATH}`;
     }
 
+    #ptzServiceUri() {
+        return `http://${this.#config.hostname}:${this.#config.ports.server}${PTZ_PATH}`;
+    }
+
     /** Events are offered only when a motion source is configured. */
     get hasEvents() {
         return Boolean(this.#config.motion);
+    }
+
+    /** PTZ is offered only when a topic for the moves is configured. */
+    get hasPtz() {
+        return Boolean(this.#config.ptz);
     }
 
     #buildServices() {
@@ -385,6 +400,9 @@ class OnvifServer {
                             };
                         }
 
+                        if (this.hasPtz && (category === undefined || category === 'All' || category === 'PTZ'))
+                            response.Capabilities.PTZ = { XAddr: this.#ptzServiceUri() };
+
                         // tt:CapabilitiesExtension comes last in tt:Capabilities.
                         if (this.audio && (category === undefined || category === 'All' || category === 'Device')) {
                             response.Capabilities.Extension = {
@@ -417,6 +435,11 @@ class OnvifServer {
                             ...(this.hasEvents ? [{
                                 Namespace: 'http://www.onvif.org/ver10/events/wsdl',
                                 XAddr: this.#eventServiceUri(),
+                                Version: { Major: 2, Minor: 5 },
+                            }] : []),
+                            ...(this.hasPtz ? [{
+                                Namespace: PTZ_NAMESPACE,
+                                XAddr: this.#ptzServiceUri(),
                                 Version: { Major: 2, Minor: 5 },
                             }] : []),
                         ],
@@ -603,6 +626,11 @@ class OnvifServer {
             return;
         }
 
+        if (this.#ptz && pathname === PTZ_PATH) {
+            this.#ptz.handle(request, response);
+            return;
+        }
+
         if (pathname === '/snapshot.png') {
             this.#snapshot ??= fs.readFileSync(SNAPSHOT_FILE);
             response.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': this.#snapshot.length });
@@ -627,6 +655,15 @@ class OnvifServer {
                 logger: this.#logger,
                 metrics: this.#metrics,
                 camera: this.#config.name,
+            });
+        }
+
+        if (this.hasPtz) {
+            this.#ptz = new PtzService({
+                ptz: this.#config.ptz,
+                useCount: this.profiles.length,
+                publish: this.#publish,
+                logger: this.#logger,
             });
         }
 
@@ -721,7 +758,7 @@ class OnvifServer {
 
     /**
      * Scopes announced in WS-Discovery. Only capabilities the virtual device
-     * actually has: no PTZ scope (there is no PTZ service), an audio scope only
+     * actually has: a PTZ scope only with a PTZ service, an audio scope only
      * when audio is advertised. hardware/name follow `manufacturer`/`model`
      * and default to the old fixed values, so already adopted devices keep
      * matching.
@@ -731,6 +768,7 @@ class OnvifServer {
             'onvif://www.onvif.org/Profile/Streaming',
             'onvif://www.onvif.org/type/video_encoder',
             ...(this.audio ? ['onvif://www.onvif.org/type/audio_encoder'] : []),
+            ...(this.hasPtz ? ['onvif://www.onvif.org/type/ptz'] : []),
             `onvif://www.onvif.org/hardware/${encodeURIComponent(this.manufacturer)}`,
             `onvif://www.onvif.org/name/${encodeURIComponent(this.model)}`,
             'onvif://www.onvif.org/location/',
@@ -832,6 +870,8 @@ class OnvifServer {
         // Answers pending long polls first, otherwise server.close() waits for them.
         this.#events?.close();
         this.#events = null;
+        this.#ptz?.close();
+        this.#ptz = null;
 
         // Null the handles as we go: dgram.close() on an already-closed socket
         // throws, so a second close() must be a no-op rather than a surprise.

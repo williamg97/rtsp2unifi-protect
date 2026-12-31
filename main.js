@@ -117,13 +117,17 @@ async function runServers(config, { debug, logger }) {
     const proxies = [];
     const cameras = [];
     const motionSources = [];
+    let mqtt = null;
 
     const metrics = config.metrics ? new Metrics() : null;
     metrics?.set('onvif_server_build_info', 'Constant 1, labelled with the running version.', { version: await readVersion() }, 1);
 
     for (const cameraConfig of config.onvif) {
         const cameraLogger = logger.child({ camera: cameraConfig.name });
-        const server = createServer(cameraConfig, cameraLogger, { metrics });
+        const server = createServer(cameraConfig, cameraLogger, {
+            metrics,
+            publish: (topic, payload) => mqtt?.publish(topic, payload),
+        });
 
         if (!server.getHostname()) {
             cameraLogger.error(`Failed to find IP address for MAC address ${cameraConfig.mac}`);
@@ -176,7 +180,7 @@ async function runServers(config, { debug, logger }) {
     // Started after the Onvif servers, so every motion change has somewhere to go.
     // Not fatal when the broker is down: streaming works without it and the
     // client keeps reconnecting.
-    if (motionSources.length > 0) {
+    if (motionSources.length > 0 || config.onvif.some((camera) => camera.ptz)) {
         const input = new MqttMotionInput({
             url: config.mqtt.url,
             username: config.mqtt.username,
@@ -188,6 +192,7 @@ async function runServers(config, { debug, logger }) {
         });
         for (const { motion, server } of motionSources) input.watch(motion, (active) => server.setMotion(active));
         input.start();
+        mqtt = input;
         servers.push({ close: () => input.close() });
     }
 

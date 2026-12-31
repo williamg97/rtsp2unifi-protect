@@ -85,3 +85,63 @@ test('GetCapabilities and GetProfiles serialize over SOAP', async (t) => {
     assert.match(profiles.text, /Multicast>/);
     assert.match(profiles.text, /Encoding>AAC</);
 });
+
+test('PTZ is advertised only with a ptz block', () => {
+    const plain = createServer(localCamera({ audio: true }), logger);
+    const device = plain.onvif.DeviceService.Device;
+    assert.equal(device.GetCapabilities({}).Capabilities.PTZ, undefined);
+    assert.deepEqual(device.GetCapabilities({ Category: 'PTZ' }).Capabilities, {});
+    assert.equal(device.GetServices().Service.length, 2);
+    assert.ok(plain.profiles.every((profile) => profile.PTZConfiguration === undefined));
+
+    const ptz = createServer(localCamera({ audio: true, ptz: { topic: 'protect/front/ptz' } }), logger);
+    const capabilities = ptz.onvif.DeviceService.Device.GetCapabilities({}).Capabilities;
+    assert.equal(capabilities.PTZ.XAddr, 'http://127.0.0.1:0/onvif/ptz_service');
+    // tt:Capabilities is a sequence: ..., Media, PTZ, Extension.
+    assert.deepEqual(Object.keys(capabilities).slice(-3), ['Media', 'PTZ', 'Extension']);
+    assert.deepEqual(Object.keys(ptz.onvif.DeviceService.Device.GetCapabilities({ Category: 'PTZ' }).Capabilities), ['PTZ']);
+    assert.deepEqual(ptz.onvif.DeviceService.Device.GetServices().Service.at(-1), {
+        Namespace: 'http://www.onvif.org/ver20/ptz/wsdl',
+        XAddr: 'http://127.0.0.1:0/onvif/ptz_service',
+        Version: { Major: 2, Minor: 5 },
+    });
+    assert.ok(ptz.discoveryScopes().includes('onvif://www.onvif.org/type/ptz'));
+    for (const profile of ptz.profiles) {
+        // tt:Profile is a sequence: ..., AudioEncoderConfiguration, VideoAnalyticsConfiguration, PTZConfiguration.
+        assert.equal(Object.keys(profile).at(-1), 'PTZConfiguration');
+        assert.equal(profile.PTZConfiguration.UseCount, 2);
+    }
+});
+
+test('PTZ serializes over SOAP and its moves reach the publisher', async (t) => {
+    const published = [];
+    const server = createServer(localCamera({ ptz: { topic: 'protect/front/ptz', maxSteps: 1 } }), logger, {
+        publish: (topic, payload) => published.push(`${topic} ${payload}`),
+    });
+    await server.startServer();
+    t.after(() => server.close());
+    const { port } = server.address();
+
+    const capabilities = await soap(port, 'device_service', 'http://www.onvif.org/ver10/device/wsdl', 'GetCapabilities');
+    assert.match(capabilities.text, /PTZ><[^>]*XAddr>http:\/\/127\.0\.0\.1:\d+\/onvif\/ptz_service</);
+
+    const profiles = await soap(port, 'media_service', 'http://www.onvif.org/ver10/media/wsdl', 'GetProfiles');
+    assert.equal(profiles.status, 200, profiles.text.slice(0, 300));
+    assert.match(profiles.text, /PTZConfiguration token="ptz_config_token">.*NodeToken>ptz_node_token<.*DefaultPTZTimeout>PT1S</);
+
+    const move = await fetch(`http://127.0.0.1:${port}/onvif/ptz_service`, {
+        method: 'POST',
+        body: '<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:tptz="http://www.onvif.org/ver20/ptz/wsdl" xmlns:tt="http://www.onvif.org/ver10/schema">'
+            + '<s:Body><tptz:ContinuousMove><tptz:Velocity><tt:PanTilt x="0" y="-1"/></tptz:Velocity></tptz:ContinuousMove></s:Body></s:Envelope>',
+    });
+    assert.equal(move.status, 200);
+    assert.deepEqual(published, ['protect/front/ptz down']);
+});
+
+test('without a ptz block the PTZ path does not exist', async (t) => {
+    const server = createServer(localCamera(), logger);
+    await server.startServer();
+    t.after(() => server.close());
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/onvif/ptz_service`, { method: 'POST', body: '<x/>' });
+    assert.equal(response.status, 404);
+});
