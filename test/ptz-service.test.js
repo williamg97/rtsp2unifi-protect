@@ -83,6 +83,17 @@ test('ContinuousMove publishes at once, repeats until Stop', async (t) => {
     assert.equal(service.moving, false);
 });
 
+test('a repeated ContinuousMove in the direction already moving does not step again', async (t) => {
+    const { url, published } = await standalone(t, { maxSteps: 10 });
+    await post(url, continuous(1, 0));
+    await post(url, continuous(1, 0));
+    await post(url, continuous(0.5, 0));
+    assert.deepEqual(published, ['protect/front/ptz right']);
+
+    t.mock.timers.tick(100);
+    assert.equal(published.length, 2);
+});
+
 test('ContinuousMove stops by itself after maxSteps', async (t) => {
     const { url, published, service } = await standalone(t);
     await post(url, continuous(-1, 0));

@@ -72,6 +72,7 @@ export class PtzService {
     #publish;
     #logger;
     #timer = null;
+    #direction = null;
 
     /**
      * @param {object} options
@@ -157,11 +158,14 @@ export class PtzService {
 
     /** One step now, then one every repeatMs until Stop or `steps` are sent. */
     #move(payload, steps) {
+        // UniFi Protect sends each ContinuousMove three or four times within a tenth of a second.
+        if (payload && steps > 1 && payload === this.#direction) return '';
         this.#stop();
         if (!payload) return '';
         this.#publish(payload);
         let sent = 1;
         if (steps > 1) {
+            this.#direction = payload;
             this.#timer = setInterval(() => {
                 this.#publish(payload);
                 if (++sent >= steps) this.#stop();
@@ -180,6 +184,7 @@ export class PtzService {
     #stop() {
         clearInterval(this.#timer);
         this.#timer = null;
+        this.#direction = null;
         return '';
     }
 
