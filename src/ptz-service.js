@@ -103,7 +103,7 @@ export class PtzService {
             }
             const body = await this.#parse(await this.#readBody(request));
             const operation = Object.keys(body).find((key) => key !== '$') ?? 'unknown';
-            this.#logger.info(`PTZ ${operation}`);
+            this.#logger[operation === 'GetStatus' ? 'debug' : 'info'](`PTZ ${operation}`);
             const result = this.#dispatch(operation, body[operation] ?? {});
             this.#send(response, 200, `<tptz:${operation}Response>${result}</tptz:${operation}Response>`);
         } catch (error) {

@@ -2,6 +2,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Releases are cut with `npm version <major|minor|patch>` and `git push --follow-tags`; the [Release workflow](.github/workflows/release.yml) then runs the tests, publishes the image to `ghcr.io/mz738/rtsp2unifi-protect` and creates the GitHub release.
 
+## [2.2.2-ptz.2] - 2026-12-31
+
+### Fixed
+
+- **PTZ with UniFi Protect 7.4:** Protect sends each `ContinuousMove` three or four times within a tenth of a second, and each one stepped the camera. A `ContinuousMove` in the direction already moving now keeps the running move.
+- `GetStatus`, which Protect polls every second while its PTZ panel is open, is logged at debug level only.
+
 ## [2.2.2-ptz.1] - 2026-12-31
 
 A release of the fork [williamg97/rtsp2unifi-protect](https://github.com/williamg97/rtsp2unifi-protect), image `ghcr.io/williamg97/rtsp2unifi-protect`.

@@ -156,6 +156,12 @@ test('logs the name of every operation, one line each', async (t) => {
     assert.deepEqual(logged, ['PTZ GetNodes', 'PTZ ContinuousMove', 'PTZ Stop', 'PTZ AbsoluteMove']);
 });
 
+test('GetStatus, which UniFi Protect polls every second, stays out of the info log', async (t) => {
+    const { url, logged } = await standalone(t);
+    await post(url, '<tptz:GetStatus/>');
+    assert.deepEqual(logged, []);
+});
+
 test('refuses GET and malformed requests', async (t) => {
     const { url } = await standalone(t);
     assert.equal((await fetch(url)).status, 405);

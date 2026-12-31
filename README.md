@@ -68,7 +68,7 @@ mqtt:
 
 - Payloads are plain text, QoS 0, not retained. While the broker is disconnected they are dropped, not queued, so a camera never moves late.
 - There is no position feedback: `GetStatus` always reports 0/0, `AbsoluteMove` is refused, no presets are listed and there is no zoom.
-- Every PTZ request is logged by name (`PTZ ContinuousMove`), so the log shows what the NVR really calls. `--check` shows the service and its topic.
+- Every PTZ request is logged by name (`PTZ ContinuousMove`), so the log shows what the NVR really calls; `GetStatus`, which UniFi Protect polls every second while its PTZ panel is open, only at debug level. `--check` shows the service and its topic.
 - A camera without `ptz:` advertises no PTZ and behaves as before. Whether UniFi Protect notices PTZ on an already adopted camera after a restart, or needs it removed and adopted again, is not verified.
 - As everywhere in this server, credentials are not checked: whoever reaches the Onvif port can move the camera.
 
