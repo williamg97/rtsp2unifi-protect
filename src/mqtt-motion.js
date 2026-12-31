@@ -91,7 +91,7 @@ export class MqttMotionInput {
         client.on('connect', () => {
             this.#setConnected(true);
             this.#logger.info(`MQTT connected, watching ${this.#watchers.size} topic(s)`);
-            client.subscribe(this.topics, { qos: 1 }, (error) => {
+            if (this.topics.length > 0) client.subscribe(this.topics, { qos: 1 }, (error) => {
                 if (error) this.#logger.error(`MQTT subscribe failed: ${error.message}`);
             });
         });

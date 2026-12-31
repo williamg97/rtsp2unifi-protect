@@ -159,6 +159,13 @@ test('publish sends while connected and drops while not', () => {
     assert.deepEqual(client.published, ['protect/front/ptz right']);
 });
 
+test('subscribes to nothing when there are no motion topics', () => {
+    const { client, input } = setup();
+    input.start();
+    client.emit('connect');
+    assert.deepEqual(client.subscriptions, []);
+});
+
 test('redactUrl hides credentials', () => {
     assert.equal(redactUrl('mqtt://user:pw@192.0.2.10:1883'), 'mqtt://192.0.2.10:1883');
     assert.equal(redactUrl('not a url'), '<invalid url>');
