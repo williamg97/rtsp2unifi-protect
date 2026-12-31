@@ -127,3 +127,22 @@ test('rejects an unusable broker URL', () => {
         assert.ok(validateConfig(config).some((problem) => problem.startsWith('mqtt.url')), String(url));
     }
 });
+
+const withPtz = (ptz, mqtt = { url: 'mqtt://192.0.2.10:1883' }) => ({ ...validConfig([validCamera({ ptz })]), mqtt });
+
+test('accepts a ptz block with only a topic, and with repeatMs and maxSteps', () => {
+    assert.deepEqual(validateConfig(withPtz({ topic: 'protect/front/ptz' })), []);
+    assert.deepEqual(validateConfig(withPtz({ topic: 'protect/front/ptz', repeatMs: 500, maxSteps: 4 })), []);
+});
+
+test('rejects a ptz block without a usable topic or with bad numbers', () => {
+    assert.match(validateConfig(withPtz('yes'))[0], /^onvif\[0\]\.ptz: expected a mapping/);
+    assert.match(validateConfig(withPtz({}))[0], /^onvif\[0\]\.ptz\.topic:/);
+    assert.match(validateConfig(withPtz({ topic: 'protect/+/ptz' }))[0], /^onvif\[0\]\.ptz\.topic: wildcards/);
+    assert.match(validateConfig(withPtz({ topic: 't', repeatMs: 0 }))[0], /^onvif\[0\]\.ptz\.repeatMs:/);
+    assert.match(validateConfig(withPtz({ topic: 't', maxSteps: 1.5 }))[0], /^onvif\[0\]\.ptz\.maxSteps:/);
+});
+
+test('ptz needs an mqtt block', () => {
+    assert.deepEqual(validateConfig(validConfig([validCamera({ ptz: { topic: 'protect/front/ptz' } })])), ['mqtt: missing - ptz: needs an MQTT broker to publish to']);
+});

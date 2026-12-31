@@ -94,6 +94,20 @@ function checkMotion(errors, path, motion) {
     checkPositiveInteger(errors, `${path}.resetAfter`, motion.resetAfter);
 }
 
+function checkPtz(errors, path, ptz) {
+    if (ptz === undefined) return;
+    if (!isPlainObject(ptz)) {
+        errors.push(`${path}: expected a mapping with topic (and optionally repeatMs/maxSteps)`);
+        return;
+    }
+    if (typeof ptz.topic !== 'string' || ptz.topic.trim() === '')
+        errors.push(`${path}.topic: expected the MQTT topic moves are published to`);
+    else if (/[+#\0]/.test(ptz.topic))
+        errors.push(`${path}.topic: wildcards (+, #) are not allowed, name one topic per camera`);
+    checkPositiveInteger(errors, `${path}.repeatMs`, ptz.repeatMs);
+    checkPositiveInteger(errors, `${path}.maxSteps`, ptz.maxSteps);
+}
+
 function checkMqtt(errors, mqtt) {
     if (!isPlainObject(mqtt)) {
         errors.push('mqtt: expected a mapping with url (and optionally username/clientId)');
@@ -168,6 +182,7 @@ function checkCamera(errors, index, camera) {
     checkQuality(errors, `${path}.lowQuality`, camera.lowQuality, { required: false });
     checkAudio(errors, `${path}.audio`, camera.audio);
     checkMotion(errors, `${path}.motion`, camera.motion);
+    checkPtz(errors, `${path}.ptz`, camera.ptz);
 }
 
 /**
@@ -200,6 +215,8 @@ export function validateConfig(config) {
     if (config.mqtt !== undefined) checkMqtt(errors, config.mqtt);
     if (config.mqtt === undefined && config.onvif.some((camera) => isPlainObject(camera) && camera.motion !== undefined))
         errors.push('mqtt: missing - motion: needs an MQTT broker to read from');
+    if (config.mqtt === undefined && config.onvif.some((camera) => isPlainObject(camera) && camera.ptz !== undefined))
+        errors.push('mqtt: missing - ptz: needs an MQTT broker to publish to');
 
     // Two virtual cameras on the same host:port would silently fight over the socket.
     const seen = new Map();
