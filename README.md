@@ -1,6 +1,14 @@
 # rtsp2unifi-protect
 
-[![CI](https://github.com/mZ738/rtsp2unifi-protect/actions/workflows/ci.yml/badge.svg)](https://github.com/mZ738/rtsp2unifi-protect/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/mZ738/rtsp2unifi-protect?sort=semver)](https://github.com/mZ738/rtsp2unifi-protect/releases) [![Image](https://img.shields.io/badge/ghcr.io-mz738%2Frtsp2unifi--protect-blue)](https://github.com/mZ738/rtsp2unifi-protect/pkgs/container/rtsp2unifi-protect)
+[![CI](https://github.com/williamg97/rtsp2unifi-protect/actions/workflows/ci.yml/badge.svg)](https://github.com/williamg97/rtsp2unifi-protect/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/williamg97/rtsp2unifi-protect?include_prereleases&sort=semver)](https://github.com/williamg97/rtsp2unifi-protect/releases) [![Image](https://img.shields.io/badge/ghcr.io-williamg97%2Frtsp2unifi--protect-blue)](https://github.com/williamg97/rtsp2unifi-protect/pkgs/container/rtsp2unifi-protect)
+
+> **This is a fork** of [mZ738/rtsp2unifi-protect](https://github.com/mZ738/rtsp2unifi-protect) 2.2.2. It adds:
+>
+> - **PTZ**: pan and tilt from the NVR for cameras that move one step per command, through MQTT ([PTZ](#ptz-this-fork)).
+> - **Whole snapshots**: large snapshots were cut short, which UniFi Protect shows as a camera without a still picture. Proposed upstream in [#21](https://github.com/mZ738/rtsp2unifi-protect/pull/21).
+> - Dependency and base image security updates.
+>
+> Image: `ghcr.io/williamg97/rtsp2unifi-protect:2.2.2-ptz.4` ([changelog](CHANGELOG.md)). Everything else is upstream's work.
 
 Turns any RTSP stream into a virtual Onvif camera, so an NVR that only accepts Onvif devices can adopt, show and record it. Built and tested against **UniFi Protect**, which takes third-party cameras only through Onvif; it works with other Onvif Profile S clients as well.
 
@@ -69,7 +77,7 @@ mqtt:
 - Payloads are plain text, QoS 0, not retained. While the broker is disconnected they are dropped, not queued, so a camera never moves late.
 - There is no position feedback: `GetStatus` always reports 0/0, `AbsoluteMove` is refused, no presets are listed and there is no zoom.
 - Every PTZ request is logged by name (`PTZ ContinuousMove`), so the log shows what the NVR really calls; `GetStatus`, which UniFi Protect polls every second while its PTZ panel is open, only at debug level. `--check` shows the service and its topic.
-- A camera without `ptz:` advertises no PTZ and behaves as before. Whether UniFi Protect notices PTZ on an already adopted camera after a restart, or needs it removed and adopted again, is not verified.
+- A camera without `ptz:` advertises no PTZ and behaves as before. UniFi Protect 7.4 notices PTZ only at adoption: a camera adopted before `ptz:` was added has to be removed and adopted again. In Protect's live view the arrow keys move the camera. Turn off "Auto Return Home After Inactivity" there: it sends `AbsoluteMove`, which is refused.
 - As everywhere in this server, credentials are not checked: whoever reaches the Onvif port can move the camera.
 
 ## Quick start
@@ -77,9 +85,9 @@ mqtt:
 Requirements: **Node.js 24+**, one free IP address per virtual camera on the NVR's network, and an H.264 source (RTSP).
 
 ```bash
-git clone https://github.com/mZ738/rtsp2unifi-protect.git
+git clone https://github.com/williamg97/rtsp2unifi-protect.git
 cd rtsp2unifi-protect
-git checkout v2.2.2             # a release tag; main is the development branch
+git checkout v2.2.2-ptz.4       # a release tag; main is the development branch
 npm ci --omit=dev
 npm run vendor-schemas          # store the Onvif schemas locally (needs internet once)
 
@@ -91,7 +99,7 @@ node main.js config.yaml
 Or run the published image, one container per camera on a macvlan network - see [Docker Compose](docs/running.md#docker-compose):
 
 ```bash
-docker pull ghcr.io/mz738/rtsp2unifi-protect:2.2
+docker pull ghcr.io/williamg97/rtsp2unifi-protect:2.2.2-ptz.4
 ```
 
 The virtual cameras then show up for adoption in UniFi Protect, named after `manufacturer` and `model` (default "Onvif Cardinal"). See [Adopting in UniFi Protect](docs/unifi-protect.md) - including what Protect fixes at adoption and when a camera has to be adopted again.

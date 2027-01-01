@@ -21,7 +21,7 @@ What UniFi Protect offers third-party (Onvif) cameras, and what this server make
 | Encoding settings managed from Protect | 7.2+ | reported, not changeable - see [Encoding and time settings](#encoding-and-time-settings) |
 | Time server sync | 7.2+ | accepted, the host clock is used - see [Encoding and time settings](#encoding-and-time-settings) |
 | I/O relays as automation triggers | 7.2+ | no - the virtual camera has no inputs or relays |
-| PTZ | documented as supported, partly only with an AI Port | with [`ptz:`](../README.md#ptz-this-fork), moves go to MQTT; not yet verified against Protect |
+| PTZ | documented as supported, partly only with an AI Port | with [`ptz:`](../README.md#ptz-this-fork), moves go to MQTT; pan and tilt verified with Protect 7.4 |
 | Two-way audio (talk back) | not documented for third-party cameras | no |
 | Smart detections (person, vehicle, face, licence plate) | only with an [AI Port](#ai-port) | indirectly - the AI Port analyses the forwarded stream |
 | H.265 | not documented for third-party cameras | advertised as H.264 only (Onvif Media 1) |
